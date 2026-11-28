@@ -447,3 +447,9 @@ Last Reviewed: 2026-08-13
 - Plan: `docs/plans/F092-Read-only-feature-delivery-board.md`
 - Review status: ready
 - Feature: F092 status → accepted in feature_list.json
+
+## 2026-11-29 docs/plans/F093-Completed-session-guidance.md
+
+- Plan: `docs/plans/F093-Completed-session-guidance.md`
+- Review status: ready
+- Feature: F093 status → accepted in feature_list.json

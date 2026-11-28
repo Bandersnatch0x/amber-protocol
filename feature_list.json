@@ -3695,7 +3695,7 @@
 			"area": "observability",
 			"title": "Completed Session guidance respects terminal state",
 			"user_visible_behavior": "Completed sessions show an explicit completion message without a repeated completion command; the next-action projection preserves the strict check result.",
-			"status": "passing",
+			"status": "accepted",
 			"verification": ["node --test tests/unit/web-adapter-folds.test.js"],
 			"evidence": [
 				{
@@ -3746,6 +3746,12 @@
 					"result": "merged: 8cdd9ef0268443d8f350924495541a65349798c3; 11 CI checks passed, 2 tag-only jobs skipped",
 					"date": "2026-11-29",
 					"notes": "PR https://github.com/Bandersnatch0x/amber-protocol/pull/416; ancestry verified on origin/master. CI evaluated head 65e8a8f4 before merge. Delivery supersedes previous pending-publish checkpoints; human acceptance remains pending."
+				},
+				{
+					"command": "node scripts/amber.js accept --target . --plan docs/plans/F093-Completed-session-guidance.md --session d9fcc58e-c38e-44c8-aea9-cedfb0e4c16d --strict --json",
+					"result": "accepted: true; review, gate and strict completion check passed",
+					"date": "2026-11-29",
+					"notes": "Accepted on 2026-11-29 following user instruction 继续 after delivery and pending acceptance were reported. Supersedes previous pending-human-review notes. Existing automated evidence and green master CI 46165848357 on 60dc3872 support the decision; no personal browser test by the user is claimed. Learning review was booked via amber learnings --feature F093 --reviewed --owner standard --surface docs/specs/F093-completed-session-guidance.md."
 				}
 			],
 			"notes": [],
@@ -3761,7 +3767,14 @@
 				"docs/architecture/web-viewer.md",
 				"docs/knowledge-corpus/knowledge-context-manifest.json",
 				"docs/knowledge-corpus/knowledge-base.output.json"
-			]
+			],
+			"updated": "2026-11-29",
+			"learningWriteBack": {
+				"reviewed": true,
+				"date": "2026-11-29",
+				"surfaces": ["docs/specs/F093-completed-session-guidance.md"],
+				"owner": "standard"
+			}
 		}
 	]
 }
