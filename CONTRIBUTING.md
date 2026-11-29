@@ -4,6 +4,8 @@ Thank you for your interest in contributing to Amber Protocol!
 
 ## Getting Started
 
+Use the Node version pinned in `package.json` under `volta` for development. The pre-commit hook runs lint-staged, which requires Node 22.22.1 or later; Volta selects the pinned version automatically.
+
 1. Fork the repository
 2. Clone your fork: `git clone https://github.com/your-username/amber-protocol.git`
 3. Install dependencies: `npm install`
