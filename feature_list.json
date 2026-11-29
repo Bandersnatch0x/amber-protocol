@@ -3624,6 +3624,157 @@
 			"notes": [],
 			"paths": ["docs/wiki/AMBER_AGENT_OPERATING_MANUAL.md", "docs/wiki/SCHEMA_SPEC.md"],
 			"updated": "2026-11-18"
+		},
+		{
+			"id": "F092",
+			"priority": 90,
+			"area": "observability",
+			"title": "只读 Feature 交付看板与续接导航",
+			"user_visible_behavior": "治理页按原交付状态展示 Feature、显式关联 Session、未绑定会话和读取错误；只提供刷新、筛选与已有续接导航。",
+			"status": "accepted",
+			"verification": ["只读接口和页面不写入文件或执行命令；关联、错误和五状态语义有回归测试。"],
+			"evidence": [
+				{
+					"command": "node scripts/validate-wiki.js --target .",
+					"result": "passed (exit 0, 129ms)",
+					"date": "2026-11-28",
+					"notes": "session ffae7bbd-28bc-4bc9-905e-038ca9cdeacf stage verify",
+					"sessionId": "ffae7bbd-28bc-4bc9-905e-038ca9cdeacf"
+				},
+				{
+					"command": "npm run manifests",
+					"result": "passed (exit 0, 510ms)",
+					"date": "2026-11-28",
+					"notes": "session ffae7bbd-28bc-4bc9-905e-038ca9cdeacf stage verify",
+					"sessionId": "ffae7bbd-28bc-4bc9-905e-038ca9cdeacf"
+				},
+				{
+					"command": "npm run doctor",
+					"result": "passed (exit 0, 739ms)",
+					"date": "2026-11-28",
+					"notes": "session ffae7bbd-28bc-4bc9-905e-038ca9cdeacf stage verify",
+					"sessionId": "ffae7bbd-28bc-4bc9-905e-038ca9cdeacf"
+				},
+				{
+					"command": "npm run gen:agents:check",
+					"result": "passed (exit 0, 635ms)",
+					"date": "2026-11-28",
+					"notes": "session ffae7bbd-28bc-4bc9-905e-038ca9cdeacf stage verify",
+					"sessionId": "ffae7bbd-28bc-4bc9-905e-038ca9cdeacf"
+				},
+				{
+					"command": "node .scratch/feature-delivery-board-2026-11-27/run-board-e2e.cjs post-merge-acceptance-20261128",
+					"result": "passed: 5/5 local-chrome tests, 0 skipped, 0 unexpected, 0 flaky; merged tree e215979d",
+					"date": "2026-11-28",
+					"notes": "Post-merge browser evidence: .scratch/feature-delivery-board-2026-11-27/evidence/post-merge-acceptance-20261128.json and .log; covers filters, expansion, Session continuation, source/transport failures and recovery, narrow layout, and keyboard focus. Raw reports are local and unversioned."
+				},
+				{
+					"command": "node scripts/validate-wiki.js --target .",
+					"result": "passed (exit 0, 170ms)",
+					"date": "2026-11-28",
+					"notes": "session ffae7bbd-28bc-4bc9-905e-038ca9cdeacf stage verify",
+					"sessionId": "ffae7bbd-28bc-4bc9-905e-038ca9cdeacf"
+				}
+			],
+			"notes": [],
+			"paths": [
+				"scripts/lib/web-adapter.js",
+				"scripts/lib/web-adapter.d.ts",
+				"apps/web/server/routers/continuity.ts",
+				"apps/web/src/routes/governance.tsx",
+				"apps/web/src/features/governance",
+				"apps/web/src/lib/i18n.tsx",
+				"apps/web/tests/server/continuity-router.test.ts",
+				"apps/web/tests/e2e"
+			],
+			"updated": "2026-11-28"
+		},
+		{
+			"id": "F093",
+			"priority": 91,
+			"area": "observability",
+			"title": "Completed Session guidance respects terminal state",
+			"user_visible_behavior": "Completed sessions show an explicit completion message without a repeated completion command; the next-action projection preserves the strict check result.",
+			"status": "accepted",
+			"verification": ["node --test tests/unit/web-adapter-folds.test.js"],
+			"evidence": [
+				{
+					"command": "npm run doctor",
+					"result": "passed (exit 0, 714ms)",
+					"date": "2026-11-28",
+					"notes": "session d9fcc58e-c38e-44c8-aea9-cedfb0e4c16d stage verify",
+					"sessionId": "d9fcc58e-c38e-44c8-aea9-cedfb0e4c16d"
+				},
+				{
+					"command": "npm test",
+					"result": "passed: 4302 passed, 27 skipped, 0 failed",
+					"date": "2026-11-28",
+					"notes": "Full root recheck exit 0; entire 6609-line log inspected; stderr empty. Initial placement-only failure and its resolution retained in .scratch/f093. Delivery pending-publish; not human acceptance."
+				},
+				{
+					"command": "npm test",
+					"result": "passed: 89 files, 839 tests",
+					"date": "2026-11-28",
+					"notes": "Executed in apps/web; full-web.log exit 0. Web typecheck, lint, build and changed-file formatting also passed. Browser EN/ZH completed guidance passed; original F092 Session eight-file hashes unchanged. Local artifacts in .scratch/f093 are not versioned."
+				},
+				{
+					"command": "npm test",
+					"result": "passed: 89 files, 840 tests",
+					"date": "2026-11-28",
+					"notes": "Executed in apps/web after review follow-up and knowledge corpus regeneration; review-final-full-web.log exit 0. Final render assertion recheck: 7/7. Previous stale-source failure retained in review-followup-full-web.log. Local artifacts unversioned; delivery pending-publish."
+				},
+				{
+					"command": "node --test tests/unit/web-adapter-folds.test.js",
+					"result": "passed: 17 tests, 0 failed",
+					"date": "2026-11-28",
+					"notes": "review-followup-folds.log exit 0; completed/fail file-byte assertions retained. Backend and frontend fix-removal regression failures plus residual-command guard-removal failure retained in .scratch/f093."
+				},
+				{
+					"command": "node --test tests/unit/knowledge-projection.test.js tests/unit/knowledge-graph.test.js tests/unit/knowledge-base.test.js",
+					"result": "passed: 84 tests, 0 failed",
+					"date": "2026-11-28",
+					"notes": "review-final-knowledge.log exit 0 after generated corpus update; 152699ms, includes archive and projection parity checks. No production knowledge behavior was modified."
+				},
+				{
+					"command": "npm test",
+					"result": "passed: 4302 passed, 27 skipped, 0 failed",
+					"date": "2026-11-28",
+					"notes": "Final committed source 65e8a8f4: publish-full-root.log exit 0; all 6610 lines scanned, stderr empty. Summary under .scratch/f093 is local and unversioned."
+				},
+				{
+					"command": "gh pr view 416 --repo Bandersnatch0x/amber-protocol --json state,mergeCommit,statusCheckRollup",
+					"result": "merged: 8cdd9ef0268443d8f350924495541a65349798c3; 11 CI checks passed, 2 tag-only jobs skipped",
+					"date": "2026-11-29",
+					"notes": "PR https://github.com/Bandersnatch0x/amber-protocol/pull/416; ancestry verified on origin/master. CI evaluated head 65e8a8f4 before merge. Delivery supersedes previous pending-publish checkpoints; human acceptance remains pending."
+				},
+				{
+					"command": "node scripts/amber.js accept --target . --plan docs/plans/F093-Completed-session-guidance.md --session d9fcc58e-c38e-44c8-aea9-cedfb0e4c16d --strict --json",
+					"result": "accepted: true; review, gate and strict completion check passed",
+					"date": "2026-11-29",
+					"notes": "Accepted on 2026-11-29 following user instruction 继续 after delivery and pending acceptance were reported. Supersedes previous pending-human-review notes. Existing automated evidence and green master CI 46165848357 on 60dc3872 support the decision; no personal browser test by the user is claimed. Learning review was booked via amber learnings --feature F093 --reviewed --owner standard --surface docs/specs/F093-completed-session-guidance.md."
+				}
+			],
+			"notes": [],
+			"paths": [
+				"scripts/lib/web-adapter.js",
+				"scripts/lib/web-adapter.d.ts",
+				"apps/web/src/components/session/SessionCompletionWorkbench.tsx",
+				"apps/web/src/components/session/SessionCompletionWorkbench.render.test.tsx",
+				"apps/web/src/components/session/SessionCompletionWorkbench.test.ts",
+				"apps/web/src/lib/i18n.tsx",
+				"tests/unit/web-adapter-folds.test.js",
+				"docs/specs/F093-completed-session-guidance.md",
+				"docs/architecture/web-viewer.md",
+				"docs/knowledge-corpus/knowledge-context-manifest.json",
+				"docs/knowledge-corpus/knowledge-base.output.json"
+			],
+			"updated": "2026-11-29",
+			"learningWriteBack": {
+				"reviewed": true,
+				"date": "2026-11-29",
+				"surfaces": ["docs/specs/F093-completed-session-guidance.md"],
+				"owner": "standard"
+			}
 		}
 	]
 }

@@ -154,7 +154,7 @@ function focusLabel(focus) {
 function renderContext(focus) {
 	const notes = [];
 	if (focus.autoSelected) notes.push("auto-selected");
-	if (focus.othersPending > 0) notes.push(`${focus.othersPending} other item(s) pending`);
+	if (focus.othersPending > 0) notes.push(`${focus.othersPending} other catalog feature(s)`);
 	const suffix = notes.length > 0 ? ` (${notes.join("; ")})` : "";
 	return `Context: ${focusLabel(focus)}${suffix}`;
 }
