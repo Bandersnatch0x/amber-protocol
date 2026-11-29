@@ -135,6 +135,40 @@ describe("amber next (integration)", () => {
 		assert.match(r.stdout, /Next step: /);
 		assert.match(r.stdout, /Run: amber /);
 	});
+
+	it("describes other catalog Features without calling them pending", () => {
+		const dir = tmpRepo();
+		for (const status of ["accepted", "not_started"]) {
+			fs.writeFileSync(
+				path.join(dir, "feature_list.json"),
+				JSON.stringify({
+					features: [
+						{ id: "F001", title: "Accepted one", status: "accepted", evidence: [{}] },
+						{ id: "F002", title: "Other feature", status, evidence: [{}] },
+					],
+				}) + "\n",
+			);
+
+			const r = amber(dir, ["next", "--target", ".", "--feature", "F001"]);
+			assert.equal(r.status, 0, r.stderr);
+			assert.match(r.stdout, /1 other catalog feature\(s\)/);
+			assert.doesNotMatch(r.stdout, /pending/);
+			assert.equal(nextOut(dir, ["--feature", "F001"]).focus.othersPending, 1);
+		}
+	});
+
+	it("omits the other catalog count for a single Feature", () => {
+		const dir = tmpRepo();
+		fs.writeFileSync(
+			path.join(dir, "feature_list.json"),
+			JSON.stringify({
+				features: [{ id: "F001", title: "Only feature", status: "accepted", evidence: [{}] }],
+			}) + "\n",
+		);
+		const out = nextOut(dir, ["--feature", "F001"]);
+		assert.equal(out.focus.othersPending, 0);
+		assert.doesNotMatch(out.text, /other catalog feature|pending/);
+	});
 });
 
 describe("amber next progression (feature path, no session)", () => {
