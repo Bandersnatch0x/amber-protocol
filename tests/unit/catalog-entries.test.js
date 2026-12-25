@@ -97,6 +97,31 @@ test("Web adapter mutations use the governed approval seam and do not write dire
 	}
 });
 
+test("the service bounds scan roots even without the Web adapter", (t) => {
+	const { root, service } = fixture();
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	assert.throws(() => service.scan(path.dirname(root), { maxDepth: 0 }), /outside the target root/);
+});
+
+test("scan does not read package metadata from a linked file outside the target", (t) => {
+	const { root, service } = fixture();
+	const other = fs.mkdtempSync(path.join(os.tmpdir(), "amber-catalog-linked-"));
+	t.after(() => {
+		fs.rmSync(root, { recursive: true, force: true });
+		fs.rmSync(other, { recursive: true, force: true });
+	});
+	const file = path.join(other, "package.json");
+	fs.writeFileSync(file, '{"name":"outside"}');
+	try {
+		fs.symlinkSync(file, path.join(root, "package.json"), "file");
+	} catch (error) {
+		if (error.code === "EPERM" && process.platform === "win32")
+			return t.skip("file symlinks unavailable");
+		throw error;
+	}
+	assert.equal(service.scan(root, { maxDepth: 0 }).candidates[0].packageMetadata, null);
+});
+
 test("Web adapter refuses a Catalog scan directory outside targetRoot", () => {
 	const { root } = fixture();
 	const outside = fs.mkdtempSync(path.join(os.tmpdir(), "amber-catalog-scan-outside-"));

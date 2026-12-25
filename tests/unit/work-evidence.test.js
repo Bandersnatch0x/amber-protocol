@@ -133,7 +133,11 @@ test("does not upgrade observations to proof and keeps unknown explicit", () => 
 	const unknown = normalizeWorkEvidence(baseInput({ status: "未知" }));
 	assert.equal(unknown.status, "未知");
 	const observation = normalizeAmberSessionObservation({
-		...baseInput({ status: undefined, run_id: undefined }),
+		...baseInput({
+			status: undefined,
+			run_id: undefined,
+			lineage: { session_id: "session/native" },
+		}),
 		observation: { sessionId: "session/native" },
 	});
 	assert.equal(observation.status, "观察到");
@@ -189,6 +193,40 @@ test("enforces provider boundaries without pretending Cursor or Cloud coverage e
 		observation: {},
 	});
 	assert.equal(claudeBoundary.source, "claude-transcript");
+});
+
+test("accepts local absolute repository identities without relaxing other identifiers", (t) => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "amber-evidence-local-"));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	execFileSync("git", ["init", "--quiet"], { cwd: root });
+	for (const id of ["/srv/团队/repo name", "d:/local/repo", "//fileserver/repos/one"]) {
+		execFileSync("git", ["config", "remote.origin.url", `${id}.git`], { cwd: root });
+		const input = baseInput({ repository_id: id, commit_sha: undefined });
+		assert.equal(normalizeTargetWorkEvidence(root, input).repository_id, id);
+		assert.equal(normalizeWorkEvidence(input).repository_id, id);
+		assert.throws(() => normalizeWorkEvidence({ ...input, project_id: id }), {
+			code: "WORK_EVIDENCE_INVALID",
+		});
+	}
+	for (const id of ["/repo/../outside", "D:/repo\nname", "https://user@host/repo"]) {
+		assert.throws(() => normalizeWorkEvidence(baseInput({ repository_id: id })), {
+			code: "WORK_EVIDENCE_INVALID",
+		});
+	}
+});
+
+test("rejects contradictory observation and lineage sessions for both providers", () => {
+	for (const normalize of [normalizeClaudeObservation, normalizeAmberSessionObservation]) {
+		const input = {
+			...baseInput({ status: undefined }),
+			observation: { sessionId: "session/two" },
+		};
+		assert.throws(() => normalize(input), { code: "WORK_EVIDENCE_SESSION_MISMATCH" });
+		assert.equal(
+			normalize({ ...input, lineage: { session_id: "session/two" } }).lineage.session_id,
+			"session/two",
+		);
+	}
 });
 
 test("binds target repository and commit through the Git seam", () => {
