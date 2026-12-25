@@ -25,7 +25,6 @@ const { getFeatureBoard } = require("./core/feature-board");
 const { inspectLearningWriteBack } = require("./core/learning-writeback");
 const { readSessionManifest } = require("./session-manifest");
 const { resolveStateDirForRead } = require("./state-dir-resolver");
-const { resolvePathWithin } = require("./core/fs-utils");
 const loopPolicy = require("./core/loop-policy");
 const loopLedger = require("./core/loop-ledger");
 const { isLegalTransition, STATES } = require("./session-state-machine");
@@ -668,20 +667,27 @@ const SUGGESTION_REVIEW = Object.freeze({
 function getCatalogReadModel(targetRoot, options = {}) {
 	const adapter = catalog.createLocalCatalogAdapter({ targetRoot });
 	const service = catalog.createCatalogService(adapter);
-	const scanDirectory = options.scanDirectory
-		? resolvePathWithin(targetRoot, options.scanDirectory, {
-				label: "Catalog scan directory",
-				allowRoot: true,
-				canonicalExisting: true,
-			})
-		: null;
-	return {
+	const { projectId, scanDirectory, scanOptions } = options;
+	const scan =
+		scanDirectory === undefined ? {} : { scan: service.scan(scanDirectory, scanOptions) };
+	const model = {
 		target: targetRoot,
 		projects: service.list("project"),
 		repositories: service.list("repository"),
 		sources: service.list("source"),
 		associations: service.list("association"),
-		...(scanDirectory ? { scan: service.scan(scanDirectory, options.scanOptions || {}) } : {}),
+		...scan,
+	};
+	if (projectId === undefined) return model;
+	const associations = model.associations.filter((link) => link.projectId === projectId);
+	const repositoryIds = new Set(associations.map((link) => link.repositoryId));
+	const sourceIds = new Set(associations.map((link) => link.sourceId));
+	return {
+		...model,
+		projects: model.projects.filter((project) => project.id === projectId),
+		repositories: model.repositories.filter((repo) => repositoryIds.has(repo.id)),
+		sources: model.sources.filter((source) => sourceIds.has(source.id)),
+		associations,
 	};
 }
 

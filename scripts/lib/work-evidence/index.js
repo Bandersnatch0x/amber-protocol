@@ -60,6 +60,20 @@ function identifier(value, label, { nullable = false } = {}) {
 	return value;
 }
 
+function repositoryId(value) {
+	if (
+		typeof value !== "string" ||
+		!(path.posix.isAbsolute(value) || path.win32.isAbsolute(value))
+	) {
+		return identifier(value, "repository_id");
+	}
+	const parts = value.split(/[\\/]/);
+	if (value.length > 4096 || /\p{Cc}/u.test(value) || parts.includes("..") || parts.includes(".")) {
+		fail("WORK_EVIDENCE_INVALID", "repository_id must be a bounded absolute path");
+	}
+	return value;
+}
+
 function commitSha(value, label = "commit_sha") {
 	if (value === undefined || value === null || value === "") return null;
 	if (typeof value !== "string" || !COMMIT_SHA_RE.test(value)) {
@@ -82,7 +96,15 @@ function providerBoundary(provider) {
 	return "unknown";
 }
 
-function safeLineage(input = {}, fallbackCommitSha = null) {
+function safeLineage(input = {}, fallbackCommitSha = null, observation) {
+	const observed = identifier(observation?.sessionId, "observation.sessionId", { nullable: true });
+	const declared = identifier(input.session_id, "lineage.session_id", { nullable: true });
+	if (observed && declared && observed !== declared) {
+		fail(
+			"WORK_EVIDENCE_SESSION_MISMATCH",
+			"observation.sessionId does not match lineage.session_id",
+		);
+	}
 	const lineageCommit = commitSha(input.commit_sha || fallbackCommitSha, "lineage.commit_sha");
 	const evidenceCommit = commitSha(fallbackCommitSha, "commit_sha");
 	if (
@@ -92,7 +114,7 @@ function safeLineage(input = {}, fallbackCommitSha = null) {
 		fail("WORK_EVIDENCE_COMMIT_MISMATCH", "lineage.commit_sha does not match commit_sha");
 	}
 	return Object.freeze({
-		session_id: identifier(input.session_id, "lineage.session_id", { nullable: true }),
+		session_id: observed ?? declared,
 		commit_sha: lineageCommit,
 		artifact_id: identifier(input.artifact_id, "lineage.artifact_id", { nullable: true }),
 		assessment_id: identifier(input.assessment_id, "lineage.assessment_id", { nullable: true }),
@@ -148,7 +170,7 @@ function normalizeWorkEvidence(input = {}) {
 	return Object.freeze({
 		schema_version: WORK_EVIDENCE_SCHEMA_VERSION,
 		project_id: identifier(input.project_id, "project_id"),
-		repository_id: identifier(input.repository_id, "repository_id"),
+		repository_id: repositoryId(input.repository_id),
 		run_id: identifier(input.run_id, "run_id"),
 		commit_sha: commitSha(input.commit_sha),
 		source,
@@ -156,7 +178,7 @@ function normalizeWorkEvidence(input = {}) {
 		datapack_id: identifier(input.datapack_id, "datapack_id", { nullable: true }),
 		status,
 		provider_boundary: providerBoundary(provider),
-		lineage: safeLineage(input.lineage, input.commit_sha),
+		lineage: safeLineage(input.lineage, input.commit_sha, input.observation),
 	});
 }
 
@@ -214,37 +236,30 @@ function observationStatus(input) {
 	return "观察到";
 }
 
-function normalizeClaudeObservation(input = {}) {
-	if (!input.observation || typeof input.observation !== "object") {
-		fail("WORK_EVIDENCE_INVALID", "claude observation summary is required");
-	}
-	const observation = input.observation;
+function normalizeObservation(input, source, prefix) {
+	const sessionId = input.observation?.sessionId || input.lineage?.session_id || "unknown";
 	return normalizeWorkEvidence({
 		...input,
-		run_id: input.run_id || `claude/${observation.sessionId || "unknown"}`,
-		lineage: {
-			...(input.lineage || {}),
-			session_id: input.lineage?.session_id || observation.sessionId || null,
-		},
-		source: "claude-transcript",
-		provider: "claude",
+		run_id: input.run_id || `${prefix}/${sessionId}`,
+		source,
+		provider: SOURCE_PROVIDERS[source],
 		status: observationStatus(input),
 	});
 }
 
+function normalizeClaudeObservation(input = {}) {
+	if (
+		!input.observation ||
+		typeof input.observation !== "object" ||
+		Array.isArray(input.observation)
+	) {
+		fail("WORK_EVIDENCE_INVALID", "claude observation summary is required");
+	}
+	return normalizeObservation(input, "claude-transcript", "claude");
+}
+
 function normalizeAmberSessionObservation(input = {}) {
-	const observation = input.observation || {};
-	return normalizeWorkEvidence({
-		...input,
-		run_id: input.run_id || `amber/${observation.sessionId || "unknown"}`,
-		lineage: {
-			...(input.lineage || {}),
-			session_id: input.lineage?.session_id || observation.sessionId || null,
-		},
-		source: "amber-session",
-		provider: "amber-native",
-		status: observationStatus(input),
-	});
+	return normalizeObservation(input, "amber-session", "amber");
 }
 
 function redactInputShape(input) {

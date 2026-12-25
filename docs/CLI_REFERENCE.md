@@ -1986,19 +1986,27 @@ node scripts/amber.js handoff validate --target . --bundle-dir .amber/handoff/la
 
 ## Utility Commands
 
-### catalog list / get / associate / unassociate / refresh
+### catalog list / get / associate / unassociate / refresh / scan-root
 
-Read explicitly registered Project, Repository, Source, and Association records through the shared Catalog application service. `list`, `get`, and `refresh` are read-only; `associate` and `unassociate` return an approval-required submission until explicitly confirmed.
+`list`, `get`, `refresh` and `scan-root` are read-only. Specify a directory inside `--target` for each scan. Depth defaults to 2 and must be an integer between 0 and 4. A scan lists candidates and duplicate package names. It never registers a project or creates an association.
 
 ```bash
-node scripts/amber.js catalog list --target . --kind association --json
+node scripts/amber.js catalog scan-root --target . --path . --depth 1 --json
+node scripts/amber.js catalog list --target . --kind project
 node scripts/amber.js catalog get --target . --kind repository --id repository/example --json
-node scripts/amber.js catalog refresh --target . --id association/example --json
-node scripts/amber.js catalog associate --target . --record '{"id":"association/example","projectId":"project/example","repositoryId":"repository/example","sourceId":"source/example"}' --json
+node scripts/amber.js catalog refresh --target . --id association/example
+```
+
+To make the first association in an empty catalog, include all three records in `registration`. The IDs must match the association. For existing records, omit `registration`. Preview the request first, then repeat it with `--yes` or `--confirm` to write it.
+
+```bash
+node scripts/amber.js catalog associate --target . --record '{"id":"association/example","projectId":"project/example","repositoryId":"repository/example","sourceId":"source/example","registration":{"project":{"kind":"project","id":"project/example","name":"Example"},"repository":{"kind":"repository","id":"repository/example","name":"Example repo","location":"."},"source":{"kind":"source","id":"source/example","repositoryId":"repository/example","adapterId":"amber-local","locator":"."}}}' --json
 node scripts/amber.js catalog unassociate --target . --id association/example --json
 ```
 
-Catalog state is stored under `.amber/catalog/catalog.json`. Bounded scan is available only through the adapter read model when the caller supplies an in-target directory; discovered candidates and package-name conflicts are reported without automatic association.
+Confirmed writes replace `.amber/catalog/catalog.json` atomically under an exclusive lease. Repeating the same association returns the existing `item` without rewriting the file. A conflicting ID fails. Local `refresh` reports `not-configured` for an existing association. A miss returns `item: null` and an empty list returns `items: []`.
+
+In the Web Viewer, open **Settings** and find **Project catalog**. Web and MCP association requests require approval and never apply changes directly. Read the configured target with `GET /api/catalog/projects` or `GET /api/catalog/projects/:projectId` (encode `/` in IDs as `%2F`). `GET /api/catalog/scan-root?path=.&depth=1` returns relative candidates and conflicts only.
 
 ### init
 

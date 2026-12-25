@@ -3,12 +3,13 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 const test = require("node:test");
 
 const ROOT = path.resolve(__dirname, "..");
 const CLI = path.join(ROOT, "scripts", "amber.js");
-const TEMP_ROOT = path.join(ROOT, "tests", ".tmp", "loop-readiness");
+const TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "amber-loop-readiness-"));
 
 process.on("exit", () => {
 	fs.rmSync(TEMP_ROOT, { recursive: true, force: true });

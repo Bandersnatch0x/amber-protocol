@@ -406,15 +406,25 @@ export const RECURRENCE: {
 export type CatalogKind = "project" | "repository" | "source" | "association";
 export type CatalogReadModel = {
 	target: string;
-	projects: Record<string, unknown>[];
-	repositories: Record<string, unknown>[];
-	sources: Record<string, unknown>[];
-	associations: Record<string, unknown>[];
-	scan?: Record<string, unknown>;
+	projects: { id: string; name: string }[];
+	repositories: { id: string; name: string }[];
+	sources: { id: string; repositoryId: string }[];
+	associations: { id: string; projectId: string; repositoryId: string; sourceId: string }[];
+	scan?: {
+		root: string;
+		maxDepth: number;
+		candidates: {
+			directory: string;
+			gitRoot: string | null;
+			packageMetadata: { name: string | null; version: string | null } | null;
+			amberMarkers: string[];
+		}[];
+		conflicts: { kind: "package-name"; value: string; candidates: string[] }[];
+	};
 };
 export function getCatalogReadModel(
 	targetRoot: string,
-	options?: { scanDirectory?: string; scanOptions?: Record<string, unknown> },
+	options?: { projectId?: string; scanDirectory?: string; scanOptions?: { maxDepth?: number } },
 ): CatalogReadModel;
 export function getCatalogEntity(
 	targetRoot: string,
@@ -604,6 +614,11 @@ export const SUGGESTION_REVIEW: {
 
 /** Runtime module shape for createRequire cast — single SSOT with the functions above. */
 export type WebAdapter = {
+	getCatalogReadModel: typeof getCatalogReadModel;
+	getCatalogEntity: typeof getCatalogEntity;
+	associateCatalog: typeof associateCatalog;
+	unassociateCatalog: typeof unassociateCatalog;
+	refreshCatalog: typeof refreshCatalog;
 	evaluateLifecycleNext: typeof evaluateLifecycleNext;
 	sessionDriftFold: typeof sessionDriftFold;
 	getCompletionStatus: typeof getCompletionStatus;

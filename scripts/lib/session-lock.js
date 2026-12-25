@@ -18,8 +18,13 @@ const MAX_TAKEOVER_DEPTH = 2;
 // never sees a half-written lease.
 function claim(lockPath, lease) {
 	const tempPath = `${lockPath}.${lease.leaseId}`;
-	fs.writeFileSync(tempPath, JSON.stringify(lease));
+	const fd = fs.openSync(tempPath, "wx", 0o600);
 	try {
+		try {
+			fs.writeFileSync(fd, JSON.stringify(lease));
+		} finally {
+			fs.closeSync(fd);
+		}
 		fs.linkSync(tempPath, lockPath);
 		return true;
 	} catch (e) {
@@ -60,6 +65,18 @@ function parseLease(raw) {
 	}
 }
 
+// 仅按 PID 回收的存储还可能留有旧格式的纯数字锁。无法确定持有者时拒绝接管。
+function pidHolderState(raw) {
+	const pid = /^\d+$/.test(raw) ? Number(raw) : parseLease(raw)?.pid;
+	if (!Number.isSafeInteger(pid) || pid < 1 || pid > 0x7fffffff) return "corrupt";
+	try {
+		process.kill(pid, 0);
+		return "live";
+	} catch (error) {
+		return error.code === "ESRCH" ? "stale" : "live";
+	}
+}
+
 function holderState(lease) {
 	if (lease && Number.isInteger(lease.pid)) {
 		const running =
@@ -87,9 +104,9 @@ function locked(holder) {
 
 // Only the winner of the guard keyed by the stale lock's exact bytes may
 // remove it, so a slow taker can never delete the lease a faster taker wrote.
-function removeStale(lockPath, raw, depth) {
+function removeStale(lockPath, raw, depth, requirePid) {
 	const guardPath = `${lockPath}.takeover-${crypto.createHash("sha256").update(raw).digest("hex").slice(0, 16)}`;
-	const guard = acquireAt(guardPath, depth + 1);
+	const guard = acquireAt(guardPath, depth + 1, requirePid);
 	if (!guard.success) return guard;
 	try {
 		if (readRaw(lockPath) === raw) fs.rmSync(lockPath, { force: true });
@@ -132,7 +149,7 @@ function lockStuck(lockPath, detail) {
 	};
 }
 
-function acquireAt(lockPath, depth) {
+function acquireAt(lockPath, depth, requirePid = false) {
 	fs.mkdirSync(path.dirname(lockPath), { recursive: true });
 	const lease = {
 		leaseId: crypto.randomUUID(),
@@ -146,7 +163,7 @@ function acquireAt(lockPath, depth) {
 		const raw = readRaw(lockPath);
 		if (raw === null) continue;
 		const holder = parseLease(raw);
-		const state = holderState(holder);
+		const state = requirePid ? pidHolderState(raw) : holderState(holder);
 		if (state === "corrupt") {
 			return {
 				success: false,
@@ -156,7 +173,7 @@ function acquireAt(lockPath, depth) {
 		}
 		if (state === "live") return locked(holder);
 		if (depth >= MAX_TAKEOVER_DEPTH) return lockStuck(lockPath);
-		guardFailure = removeStale(lockPath, raw, depth);
+		guardFailure = removeStale(lockPath, raw, depth, requirePid);
 	}
 	// The attempts ran out with the holder still stale, so the lock could not be
 	// reclaimed. Why matters, and the two reasons want different answers. A guard held
@@ -182,8 +199,13 @@ function releaseAt(lockPath, leaseId) {
 // not keyed by a session id (for example a harness run or a monotonic fence
 // counter). Keep the primitive path-based so those stores cannot accidentally
 // build a weaker open/write lock of their own.
-function acquirePathLock(lockPath) {
-	return acquireAt(lockPath, 0);
+function acquirePathLock(lockPath, { requirePid = false } = {}) {
+	return acquireAt(lockPath, 0, requirePid);
+}
+
+function ownsPathLock(lockPath, leaseId) {
+	const holder = parseLease(readRaw(lockPath));
+	return holder?.pid === process.pid && holder.leaseId === leaseId;
 }
 
 function releasePathLock(lockPath, leaseId) {
@@ -202,4 +224,4 @@ function getLockPath(projectRoot, sessionId) {
 	return path.join(resolveStateDirForRead(projectRoot), "sessions", sessionId, ".lock");
 }
 
-module.exports = { acquireLock, releaseLock, acquirePathLock, releasePathLock };
+module.exports = { acquireLock, releaseLock, acquirePathLock, ownsPathLock, releasePathLock };

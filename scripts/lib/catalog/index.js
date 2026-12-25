@@ -1,17 +1,16 @@
 "use strict";
 
-// Item 519 的 Catalog 核心切片。本模块拥有领域边界、显式本地持久化和 bounded scan；
-// REST、MCP、Web、证据血缘和 provider 专用 adapter 留在后续切片。
-
 const fs = require("node:fs");
 const path = require("node:path");
+const { isDeepStrictEqual } = require("node:util");
+const { acquirePathLock, ownsPathLock, releasePathLock } = require("../session-lock");
 
 const {
 	statePathForCreate,
 	CANONICAL_STATE_DIR,
 	LEGACY_STATE_DIR,
 } = require("../state-dir-resolver");
-const { resolvePathWithin, writeJson } = require("../core/fs-utils");
+const { resolvePathWithin, assertExclusiveLeaf } = require("../core/fs-utils");
 const { removeSensitiveFields } = require("../core/sensitive-fields");
 
 const ENTITY_KINDS = Object.freeze(["project", "repository", "source", "association"]);
@@ -20,7 +19,7 @@ const CATALOG_STATE_FILE = Object.freeze(["catalog", "catalog.json"]);
 const MAX_SCAN_DEPTH = 4;
 const DEFAULT_SCAN_DEPTH = 2;
 const MAX_PACKAGE_BYTES = 256 * 1024;
-const CATALOG_LOCK_STALE_MS = 30_000;
+const REGISTRATION_KINDS = Object.freeze(["project", "repository", "source"]);
 const SCAN_SKIP_DIRECTORIES = new Set([
 	".git",
 	CANONICAL_STATE_DIR,
@@ -198,8 +197,35 @@ function catalogStatePath(targetRoot) {
 	});
 }
 
-function emptyState() {
-	return { projects: [], repositories: [], sources: [], associations: [] };
+function entityMaps(data) {
+	const state = {
+		project: mapOf(data.projects, "project"),
+		repository: mapOf(data.repositories, "repository"),
+		source: mapOf(data.sources, "source"),
+		association: mapOf(data.associations, "association"),
+	};
+	for (const association of state.association.values()) validateAssociation(state, association);
+	return state;
+}
+
+function registerEntities(current, association, registration) {
+	if (registration === undefined) return current;
+	if (!registration || typeof registration !== "object" || Array.isArray(registration)) {
+		fail("CATALOG_INVALID_ENTITY", "registration requires a project, repository and source");
+	}
+	const state = { ...current };
+	for (const kind of REGISTRATION_KINDS) {
+		const entity = normalizeEntity(registration[kind], kind);
+		if (entity.id !== association[`${kind}Id`]) {
+			fail("CATALOG_ASSOCIATION_INVALID", `registration.${kind}.id does not match ${kind}Id`);
+		}
+		const existing = current[kind].get(entity.id);
+		if (existing && !isDeepStrictEqual(existing, entity)) {
+			fail("CATALOG_DUPLICATE_ID", `registration conflicts with an existing ${kind}`);
+		}
+		if (!existing) state[kind] = new Map(current[kind]).set(entity.id, entity);
+	}
+	return state;
 }
 
 function stateFromEntities(state) {
@@ -212,14 +238,13 @@ function stateFromEntities(state) {
 	};
 }
 
-function readPersistedState(targetRoot) {
-	const filePath = catalogStatePath(targetRoot);
-	if (!fs.existsSync(filePath)) return emptyState();
+function readPersistedState(filePath) {
 	let data;
 	try {
 		data = JSON.parse(fs.readFileSync(filePath, "utf8"));
 	} catch (error) {
-		fail("CATALOG_STORAGE_INVALID", `failed to read Catalog state: ${error.message}`);
+		if (error.code === "ENOENT") return null;
+		fail("CATALOG_STORAGE_INVALID", "failed to read Catalog state");
 	}
 	if (!data || data.schemaVersion !== CATALOG_SCHEMA_VERSION) {
 		fail("CATALOG_STORAGE_INVALID", "Catalog state has an unsupported schema version");
@@ -229,45 +254,57 @@ function readPersistedState(targetRoot) {
 			fail("CATALOG_STORAGE_INVALID", `Catalog state field ${field} must be an array`);
 		}
 	}
-	return {
-		projects: data.projects,
-		repositories: data.repositories,
-		sources: data.sources,
-		associations: data.associations,
-	};
+	return entityMaps(data);
 }
 
-function persistState(targetRoot, state) {
-	writeJson(catalogStatePath(targetRoot), stateFromEntities(state));
+function initialState(targetRoot, initial) {
+	if (targetRoot === null) return entityMaps(initial);
+	if (!Object.keys(initial).some((key) => key !== "targetRoot")) {
+		return readPersistedState(catalogStatePath(targetRoot)) ?? entityMaps({});
+	}
+	return withCatalogLock(targetRoot, (file, leaseId) => {
+		if (readPersistedState(file) !== null) {
+			fail(
+				"CATALOG_STORAGE_INVALID",
+				"targetRoot adapter cannot mix persisted state with inline records",
+			);
+		}
+		const state = entityMaps(initial);
+		persistState(file, leaseId, state);
+		return state;
+	});
+}
+
+function persistState(file, leaseId, state) {
+	const bytes = `${JSON.stringify(stateFromEntities(state), null, 2)}\n`;
+	const temp = `${file}.${leaseId}.tmp`;
+	const fd = fs.openSync(temp, "wx", 0o600);
+	try {
+		try {
+			fs.writeFileSync(fd, bytes, { flush: true });
+		} finally {
+			fs.closeSync(fd);
+		}
+		assertExclusiveLeaf("Catalog state file", file);
+		if (!ownsPathLock(`${file}.lock`, leaseId)) {
+			fail("CATALOG_CONFLICT", "Catalog write lease was lost");
+		}
+		fs.renameSync(temp, file);
+	} catch (error) {
+		fs.rmSync(temp, { force: true });
+		throw error;
+	}
 }
 
 function withCatalogLock(targetRoot, operation) {
-	const stateFile = catalogStatePath(targetRoot);
-	const lockPath = `${stateFile}.lock`;
-	fs.mkdirSync(path.dirname(stateFile), { recursive: true });
-	let fd;
+	const file = catalogStatePath(targetRoot);
+	const lockPath = resolvePathWithin(targetRoot, `${file}.lock`, { label: "Catalog lock" });
+	const lease = acquirePathLock(lockPath, { requirePid: true });
+	if (!lease.success) fail("CATALOG_CONFLICT", "cannot obtain an exclusive Catalog write lease");
 	try {
-		fd = fs.openSync(lockPath, "wx");
-	} catch (error) {
-		if (error.code === "EEXIST") {
-			try {
-				if (Date.now() - fs.statSync(lockPath).mtimeMs > CATALOG_LOCK_STALE_MS) {
-					fs.rmSync(lockPath, { force: true });
-					return withCatalogLock(targetRoot, operation);
-				}
-			} catch {
-				return withCatalogLock(targetRoot, operation);
-			}
-			fail("CATALOG_CONFLICT", "another Catalog write is in flight");
-		}
-		throw error;
-	}
-	try {
-		fs.writeFileSync(fd, String(process.pid));
-		return operation();
+		return operation(file, lease.leaseId);
 	} finally {
-		fs.closeSync(fd);
-		fs.rmSync(lockPath, { force: true });
+		releasePathLock(lockPath, lease.leaseId);
 	}
 }
 
@@ -298,8 +335,8 @@ function findGitRoot(scanRoot, current) {
 function readPackageMetadata(root) {
 	const packagePath = path.join(root, "package.json");
 	try {
-		const stats = fs.statSync(packagePath);
-		if (stats.size > MAX_PACKAGE_BYTES) return null;
+		const stats = fs.lstatSync(packagePath);
+		if (!stats.isFile() || stats.size > MAX_PACKAGE_BYTES) return null;
 		const packageJson = JSON.parse(fs.readFileSync(packagePath, "utf8"));
 		return {
 			name: typeof packageJson.name === "string" ? packageJson.name : null,
@@ -369,6 +406,7 @@ function boundedScan(directory, options = {}) {
  * Catalog adapter 的统一操作端口。
  *
  * @typedef {object} CatalogAdapter
+ * @property {string|null} [targetRoot] 本地适配器指定的扫描边界
  * @property {(kind: "project"|"repository"|"source"|"association") => object[]} list
  * @property {(kind: "project"|"repository"|"source"|"association", id: string) => object|null} get
  * @property {(input: object) => object} associate
@@ -379,7 +417,7 @@ function boundedScan(directory, options = {}) {
 /**
  * 显式本地 Catalog adapter。它只保存调用方提供的记录，不扫描磁盘，也不推断候选关联。
  *
- * @param {{projects?: object[], repositories?: object[], sources?: object[], associations?: object[]}} initial
+ * @param {{targetRoot?: string, projects?: object[], repositories?: object[], sources?: object[], associations?: object[]}} initial
  * @returns {CatalogAdapter}
  */
 function createLocalCatalogAdapter(initial = {}) {
@@ -392,25 +430,7 @@ function createLocalCatalogAdapter(initial = {}) {
 	) {
 		fail("CATALOG_STORAGE_INVALID", `targetRoot directory does not exist: ${targetRoot}`);
 	}
-	const persistedPath = targetRoot === null ? null : catalogStatePath(targetRoot);
-	const hasPersistedState = persistedPath !== null && fs.existsSync(persistedPath);
-	const hasInlineState = Object.keys(initial).some((key) => key !== "targetRoot");
-	if (hasPersistedState && hasInlineState) {
-		fail(
-			"CATALOG_STORAGE_INVALID",
-			"targetRoot adapter cannot mix persisted state with inline records",
-		);
-	}
-	const sourceState =
-		targetRoot === null || !hasPersistedState ? initial : readPersistedState(targetRoot);
-	let state = {
-		project: mapOf(sourceState.projects, "project"),
-		repository: mapOf(sourceState.repositories, "repository"),
-		source: mapOf(sourceState.sources, "source"),
-		association: mapOf(sourceState.associations, "association"),
-	};
-	for (const association of state.association.values()) validateAssociation(state, association);
-	if (targetRoot !== null && hasInlineState) persistState(targetRoot, state);
+	let state = initialState(targetRoot, initial);
 
 	function list(kind) {
 		assertKind(kind);
@@ -422,46 +442,34 @@ function createLocalCatalogAdapter(initial = {}) {
 		return state[kind].get(requiredString(id, `${kind}.id`)) || null;
 	}
 
-	function stateFromPersisted() {
-		const persisted = readPersistedState(targetRoot);
-		return {
-			project: mapOf(persisted.projects, "project"),
-			repository: mapOf(persisted.repositories, "repository"),
-			source: mapOf(persisted.sources, "source"),
-			association: mapOf(persisted.associations, "association"),
-		};
-	}
-
 	function writeMutation(mutator) {
-		if (targetRoot === null) {
-			const result = mutator(state);
+		const apply = (file, leaseId) => {
+			const current = file ? (readPersistedState(file) ?? entityMaps({})) : state;
+			const result = mutator(current);
+			if (file && result.state !== current) persistState(file, leaseId, result.state);
 			state = result.state;
 			return result.value;
-		}
-		return withCatalogLock(targetRoot, () => {
-			const fresh = stateFromPersisted();
-			for (const association of fresh.association.values()) validateAssociation(fresh, association);
-			const result = mutator(fresh);
-			state = result.state;
-			persistState(targetRoot, state);
-			return result.value;
-		});
+		};
+		return targetRoot ? withCatalogLock(targetRoot, apply) : apply();
 	}
 
 	function associate(input) {
 		const association = createAssociation(input);
 		return writeMutation((current) => {
-			if (current.association.has(association.id)) {
+			const registered = registerEntities(current, association, input.registration);
+			const existing = current.association.get(association.id);
+			if (existing) {
+				if (isDeepStrictEqual(existing, association)) return { value: existing, state: current };
 				fail(
 					"CATALOG_DUPLICATE_ID",
 					`association ${JSON.stringify(association.id)} already exists`,
 				);
 			}
-			validateAssociation(current, association);
+			validateAssociation(registered, association);
 			return {
 				value: association,
 				state: {
-					...current,
+					...registered,
 					association: new Map(current.association).set(association.id, association),
 				},
 			};
@@ -489,15 +497,16 @@ function createLocalCatalogAdapter(initial = {}) {
 		return { status: "not-configured", association };
 	}
 
-	return Object.freeze({ list, get, associate, unassociate, refresh });
+	return Object.freeze({ targetRoot, list, get, associate, unassociate, refresh });
 }
 
 /**
  * Application service，使调用方与具体 Catalog adapter 解耦。
- * 所有操作都通过同一个五方法端口委派。
+ * 扫描由服务负责，本地适配器提供根目录。
  *
  * @param {CatalogAdapter} adapter
- * @returns {CatalogAdapter}
+ * @param {{scan?: typeof boundedScan}} [options]
+ * @returns {CatalogAdapter & {scan: typeof boundedScan}}
  */
 function createCatalogService(adapter, options = {}) {
 	if (!adapter || typeof adapter !== "object") {
@@ -515,7 +524,22 @@ function createCatalogService(adapter, options = {}) {
 		associate: (input) => adapter.associate(input),
 		unassociate: (id) => adapter.unassociate(id),
 		refresh: (id, requestedAt = null) => adapter.refresh(id, requestedAt),
-		scan: (directory, scanOptions = {}) => scan(directory, scanOptions),
+		scan(directory, scanOptions = {}) {
+			const candidate = requiredString(directory, "scan.directory");
+			if (!adapter.targetRoot) return scan(candidate, scanOptions);
+			let root;
+			try {
+				root = resolvePathWithin(adapter.targetRoot, candidate, {
+					label: "Catalog scan directory",
+					allowRoot: true,
+					canonicalExisting: true,
+				});
+			} catch (error) {
+				if (error.code) throw error;
+				fail("CATALOG_SCAN_INVALID", error.message);
+			}
+			return scan(root, scanOptions);
+		},
 	});
 }
 

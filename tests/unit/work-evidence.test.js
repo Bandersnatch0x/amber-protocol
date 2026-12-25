@@ -215,6 +215,14 @@ test("accepts local absolute repository identities without relaxing other identi
 	}
 });
 
+test("the generic evidence entry rejects a conflicting observed session too", () => {
+	const input = baseInput({
+		source: "amber-session",
+		observation: { sessionId: "session/two" },
+	});
+	assert.throws(() => normalizeWorkEvidence(input), { code: "WORK_EVIDENCE_SESSION_MISMATCH" });
+});
+
 test("rejects contradictory observation and lineage sessions for both providers", () => {
 	for (const normalize of [normalizeClaudeObservation, normalizeAmberSessionObservation]) {
 		const input = {

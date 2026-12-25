@@ -40,6 +40,14 @@ const COMMAND_CAPABILITIES = {
 		edits: [],
 		sideEffects: [],
 	},
+	"catalog/scan-root": {
+		effect: "read",
+		approver: "system",
+		evidence: null,
+		directReadOnlyExec: true,
+		edits: [],
+		sideEffects: [],
+	},
 	"catalog/get": {
 		effect: "read",
 		approver: "system",

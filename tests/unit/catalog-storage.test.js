@@ -55,6 +55,20 @@ for (const failure of ["ENOSPC", "rename"]) {
 	});
 }
 
+test("a partial lease write leaves no lock or claim and does not touch the catalog", (t) => {
+	const { initial, file } = setup(t);
+	const adapter = createLocalCatalogAdapter(initial);
+	const before = fs.readFileSync(file);
+	const write = fs.writeFileSync;
+	t.mock.method(fs, "writeFileSync", (dest, data, options) => {
+		write(dest, String(data).slice(0, 4), options);
+		throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+	});
+	assert.throws(() => adapter.associate(record), { code: "ENOSPC" });
+	assert.deepEqual(fs.readFileSync(file), before);
+	assert.deepEqual(fs.readdirSync(path.dirname(file)), ["catalog.json"]);
+});
+
 test("a slow writer keeps its lease, including during concurrent initialization", (t) => {
 	const { initial, file, lock } = setup(t);
 	const lease = acquirePathLock(lock);

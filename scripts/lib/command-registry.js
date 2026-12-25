@@ -2143,7 +2143,7 @@ const DEFAULT_SUMMARY = "Run Amber Protocol command.";
 const COMMAND_OUTPUT = {
 	catalog: {
 		usage:
-			"Usage: amber catalog <list|get|associate|unassociate|refresh> --target <repo> [--kind <kind>] [--id <id>] [--record <json>] [--json]",
+			"Usage: amber catalog <list|get|associate|unassociate|refresh|scan-root> --target <repo> [--kind <kind>] [--id <id>] [--record <json>] [--path <directory>] [--depth <0-4>] [--yes] [--json]",
 	},
 	init: {
 		dryRun: true,

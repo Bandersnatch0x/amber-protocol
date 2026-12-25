@@ -2,41 +2,10 @@ import { createRequire } from 'module';
 import { z } from 'zod';
 import { router, publicProcedure } from '../trpc';
 import { resolveRepoRoot } from '../lib/repo-root';
-import type { CatalogKind } from '../../../../scripts/lib/web-adapter';
+import type { CatalogKind, WebAdapter } from '../../../../scripts/lib/web-adapter';
 
 const requireCli = createRequire(import.meta.url);
-const adapter = requireCli('../../../../scripts/lib/web-adapter.js') as {
-  getCatalogReadModel: (targetRoot: string) => {
-    projects: Record<string, unknown>[];
-    repositories: Record<string, unknown>[];
-    sources: Record<string, unknown>[];
-    associations: Record<string, unknown>[];
-  };
-  getCatalogEntity: (
-    targetRoot: string,
-    kind: CatalogKind,
-    id: string,
-  ) => Record<string, unknown> | null;
-  associateCatalog: (
-    targetRoot: string,
-    input: Record<string, unknown>,
-  ) => {
-    result: Record<string, unknown>;
-    exitCode?: number;
-  };
-  unassociateCatalog: (
-    targetRoot: string,
-    id: string,
-  ) => {
-    result: Record<string, unknown>;
-    exitCode?: number;
-  };
-  refreshCatalog: (
-    targetRoot: string,
-    id: string,
-    requestedAt?: string | null,
-  ) => Record<string, unknown> | null;
-};
+const adapter: WebAdapter = requireCli('../../../../scripts/lib/web-adapter.js');
 
 const kindSchema = z.enum(['project', 'repository', 'source', 'association']);
 const targetRoot = () => resolveRepoRoot();

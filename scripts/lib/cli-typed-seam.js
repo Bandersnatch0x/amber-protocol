@@ -143,11 +143,30 @@ function validateCliInvocation(command, args = {}) {
 	return { valid: true, disposition: "typed", capability, action };
 }
 
+function responseMeta(check) {
+	return Object.freeze({
+		typedCapability: check.capability,
+		typedAction: check.action.actionTypeId,
+	});
+}
+
+function withResponseMeta(result, meta, enumerable = false) {
+	if (!result || typeof result !== "object") return result;
+	const annotated = Array.isArray(result) ? [...result] : { ...result };
+	Object.defineProperties(annotated, {
+		meta: { value: Object.freeze({ ...(result.meta || {}), ...meta }), enumerable },
+		typedCapability: { value: meta.typedCapability },
+		typedAction: { value: meta.typedAction },
+	});
+	return annotated;
+}
+
 function dispatchTypedInvocation(command, args, invokeHandler) {
 	const check = validateCliInvocation(command, args);
 	if (!check.valid) {
 		return { result: { errors: [check.error], warnings: [] }, exitCode: 1 };
 	}
+	const meta = check.disposition === "typed" ? responseMeta(check) : undefined;
 	if (
 		check.disposition === "typed" &&
 		check.capability.effect === "write" &&
@@ -156,6 +175,7 @@ function dispatchTypedInvocation(command, args, invokeHandler) {
 	) {
 		return {
 			result: {
+				target: args.target,
 				errors: [],
 				warnings: [],
 				executed: false,
@@ -163,23 +183,14 @@ function dispatchTypedInvocation(command, args, invokeHandler) {
 				actionTypeId: check.action.actionTypeId,
 				capability: check.capability.key,
 				hint: "This typed mutation requires explicit approval (--yes or --confirm).",
+				...(meta && command === "catalog" ? { meta } : {}),
 			},
 			exitCode: 1,
 		};
 	}
 	const annotate = (response) => {
-		if (check.disposition !== "typed" || !response?.result || typeof response.result !== "object") {
-			return response;
-		}
-		Object.defineProperty(response.result, "typedCapability", {
-			value: check.capability,
-			enumerable: false,
-		});
-		Object.defineProperty(response.result, "typedAction", {
-			value: check.action.actionTypeId,
-			enumerable: false,
-		});
-		return response;
+		if (!meta || !response?.result || typeof response.result !== "object") return response;
+		return { ...response, result: withResponseMeta(response.result, meta, command === "catalog") };
 	};
 	const response = invokeHandler();
 	return response && typeof response.then === "function"

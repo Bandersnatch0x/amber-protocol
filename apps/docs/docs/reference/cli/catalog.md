@@ -24,7 +24,7 @@ Read or submit Catalog operations through the shared application service.
 ## Usage
 
 ```bash
-amber catalog <list|get|associate|unassociate|refresh> --target <repo> [--kind <kind>] [--id <id>] [--record <json>] [--json]
+amber catalog <list|get|associate|unassociate|refresh|scan-root> --target <repo> [--kind <kind>] [--id <id>] [--record <json>] [--path <directory>] [--depth <0-4>] [--yes] [--json]
 ```
 
 ## Execution Contract
@@ -43,6 +43,7 @@ amber catalog <list|get|associate|unassociate|refresh> --target <repo> [--kind <
 | <code>get</code> | — |
 | <code>list</code> | — |
 | <code>refresh</code> | — |
+| <code>scan-root</code> | — |
 | <code>unassociate</code> | — |
 
 ## Command Details

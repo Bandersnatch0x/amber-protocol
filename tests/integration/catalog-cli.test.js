@@ -84,14 +84,35 @@ test("typed metadata belongs to a response, not the immutable catalog item", (t)
 	assert.ok(Object.isFrozen(result.item));
 	assert.equal(result.typedCapability.key, "catalog/associate");
 	assert.equal(result.typedAction, "amber.catalog.associate");
+	assert.equal(result.meta.typedCapability.key, "catalog/associate");
+	assert.equal(result.meta.typedAction, "amber.catalog.associate");
 	assert.ok(!Object.hasOwn(result.item, "typedCapability"));
 	assert.ok(!Object.keys(result).includes("typedCapability"));
-	const readonly = Object.freeze({ item: result.item });
+	const readonly = Object.freeze({ item: result.item, errors: [], warnings: [] });
 	const annotated = dispatchTypedInvocation("catalog", { _: ["get"] }, () => ({
 		result: readonly,
 	}));
 	assert.equal(annotated.result.typedCapability.key, "catalog/get");
+	assert.equal(annotated.result.meta.typedCapability.key, "catalog/get");
 	assert.equal(annotated.result.item, readonly.item);
+});
+
+test("typed approval preserves target and exposes the same response metadata contract", (t) => {
+	const { targetRoot } = fixture(t, true);
+	const args = {
+		_: ["associate"],
+		target: targetRoot,
+		record: JSON.stringify(association),
+	};
+	const response = dispatchTypedInvocation("catalog", args, () => {
+		throw new Error("approval gate must stop the handler");
+	});
+	assert.equal(response.exitCode, 1);
+	assert.equal(response.result.target, targetRoot);
+	assert.equal(response.result.approvalRequired, true);
+	assert.equal(response.result.executed, false);
+	assert.equal(response.result.meta.typedCapability.key, "catalog/associate");
+	assert.equal(response.result.meta.typedAction, "amber.catalog.associate");
 });
 
 test("first registration is explicit, all-or-nothing, and subject to approval", (t) => {
