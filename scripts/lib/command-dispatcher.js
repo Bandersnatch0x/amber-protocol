@@ -1222,6 +1222,10 @@ function handleContext(args) {
 	return contextDispatch(args._?.[0], args);
 }
 
+function handleCatalog(args) {
+	return require("./catalog-commands").catalogDispatch(args._?.[0], args);
+}
+
 function handleMemory(args) {
 	const { memoryDispatch } = require("./memory-commands");
 	return memoryDispatch(args._?.[0], args, require("./command-helpers").resolveTarget(args));
@@ -1272,6 +1276,7 @@ const COMMAND_HANDLERS = {
 	hooks: (args) => require("./hooks-commands").hooksDispatch(args),
 	workflow: handleWorkflow,
 	context: handleContext,
+	catalog: handleCatalog,
 	memory: handleMemory,
 	projection: (args) => require("./projection-commands").projectionDispatch(args),
 	knowledge: (args) => require("./knowledge-commands").knowledgeDispatch(args),

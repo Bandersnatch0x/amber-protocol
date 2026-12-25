@@ -241,6 +241,7 @@
 						"session",
 						"route",
 						"context",
+						"catalog",
 						"governance",
 						"ledger",
 						"loop",

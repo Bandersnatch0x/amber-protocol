@@ -1,0 +1,35 @@
+{
+	"actionTypeId": "amber.catalog.get",
+	"version": 1,
+	"title": "Get Catalog entity",
+	"goal": "Read one Catalog entity through the shared application service.",
+	"mode": "dry-run",
+	"parameters": {
+		"kind": {
+			"type": "string",
+			"required": true,
+			"enum": ["project", "repository", "source", "association"]
+		},
+		"id": { "type": "string", "required": true }
+	},
+	"submissionCriteria": [],
+	"effects": { "edits": [], "sideEffects": [], "rollback": false },
+	"evidenceRequired": [],
+	"timeout": 60,
+	"governance": {
+		"policy": "governance/policy.md#read-only-projection",
+		"approver": ["system"],
+		"evidence": [],
+		"circuitBreaker": false,
+		"worktreeIsolation": false
+	},
+	"execution": {
+		"command": "catalog",
+		"subcommand": "get",
+		"args": [
+			{ "flag": "--kind", "source": "parameters.kind" },
+			{ "flag": "--id", "source": "parameters.id" },
+			{ "flag": "--json", "flagOnly": true }
+		]
+	}
+}

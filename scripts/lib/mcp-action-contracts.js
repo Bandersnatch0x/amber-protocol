@@ -32,6 +32,46 @@
 //                          write (e.g. governance report --output). An Action
 //                          classified read-only must never bind these.
 const COMMAND_CAPABILITIES = {
+	"catalog/list": {
+		effect: "read",
+		approver: "system",
+		evidence: null,
+		directReadOnlyExec: true,
+		edits: [],
+		sideEffects: [],
+	},
+	"catalog/get": {
+		effect: "read",
+		approver: "system",
+		evidence: null,
+		directReadOnlyExec: true,
+		edits: [],
+		sideEffects: [],
+	},
+	"catalog/refresh": {
+		effect: "read",
+		approver: "system",
+		evidence: null,
+		directReadOnlyExec: true,
+		edits: [],
+		sideEffects: [],
+	},
+	"catalog/associate": {
+		effect: "write",
+		approver: "human",
+		evidence: null,
+		directReadOnlyExec: false,
+		edits: [".amber/catalog/catalog.json"],
+		sideEffects: [],
+	},
+	"catalog/unassociate": {
+		effect: "write",
+		approver: "human",
+		evidence: null,
+		directReadOnlyExec: false,
+		edits: [".amber/catalog/catalog.json"],
+		sideEffects: [],
+	},
 	"session/start": {
 		effect: "write",
 		approver: "system",

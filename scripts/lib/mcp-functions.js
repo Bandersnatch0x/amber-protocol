@@ -8,6 +8,7 @@ const path = require("node:path");
 const { resolveConfiguredRepoPath } = require("./mcp-targets");
 const { readSessionSummary } = require("./session-manifest");
 const { statePath } = require("./state-dir-resolver");
+const catalog = require("./catalog");
 
 // Repo-relative state-dir path for a configured target. The Function runtime
 // speaks repository-relative paths (the reader confines them to the target),
@@ -133,9 +134,30 @@ function repoOverview(_params, reader) {
 	};
 }
 
+function catalogService(reader) {
+	return catalog.createCatalogService(
+		catalog.createLocalCatalogAdapter({ targetRoot: reader.targets[0] }),
+	);
+}
+
+function catalogList(params, reader) {
+	return { items: catalogService(reader).list(params.kind) };
+}
+
+function catalogGet(params, reader) {
+	return { item: catalogService(reader).get(params.kind, params.id) };
+}
+
+function catalogRefresh(params, reader) {
+	return { result: catalogService(reader).refresh(params.id, params.requestedAt || null) };
+}
+
 const HANDLERS = new Map([
 	["amber.fn.repoOverview", repoOverview],
 	["amber.fn.sessionEvidence", sessionEvidence],
+	["amber.fn.catalogList", catalogList],
+	["amber.fn.catalogGet", catalogGet],
+	["amber.fn.catalogRefresh", catalogRefresh],
 ]);
 
 function createFunctionRuntime({ configured, definitions }) {

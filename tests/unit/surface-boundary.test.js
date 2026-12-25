@@ -2,7 +2,7 @@
 
 // F083 — the experimental surface boundary.
 //
-// Six command families are marked experimental rather than deleted: `harness`,
+// Seven command families are marked experimental rather than deleted: `harness`,
 // `runner`, `retention`, `external`, `breakglass`, and `sync`. They stay
 // callable and appear only under `amber --all`, each carrying a visible marker.
 //
@@ -31,9 +31,17 @@ const ACTION_TYPES_DIR = path.join(ROOT, "action-types");
 
 const VALID_STABILITIES = ["core", "experimental"];
 
-// The literal boundary. Experimental is exactly these six; the default surface
+// The literal boundary. Experimental is exactly these seven; the default surface
 // is exactly the seven primary verbs.
-const EXPERIMENTAL_FAMILIES = ["breakglass", "external", "harness", "retention", "runner", "sync"];
+const EXPERIMENTAL_FAMILIES = [
+	"breakglass",
+	"catalog",
+	"external",
+	"harness",
+	"retention",
+	"runner",
+	"sync",
+];
 const CORE_STABILITY_FAMILIES = [
 	"accept",
 	"adapter",

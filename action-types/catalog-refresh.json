@@ -1,0 +1,28 @@
+{
+	"actionTypeId": "amber.catalog.refresh",
+	"version": 1,
+	"title": "Refresh Catalog association",
+	"goal": "Report refresh status for one Catalog association through the shared application service.",
+	"mode": "dry-run",
+	"parameters": { "id": { "type": "string", "required": true }, "at": { "type": "string" } },
+	"submissionCriteria": [],
+	"effects": { "edits": [], "sideEffects": [], "rollback": false },
+	"evidenceRequired": [],
+	"timeout": 60,
+	"governance": {
+		"policy": "governance/policy.md#read-only-projection",
+		"approver": ["system"],
+		"evidence": [],
+		"circuitBreaker": false,
+		"worktreeIsolation": false
+	},
+	"execution": {
+		"command": "catalog",
+		"subcommand": "refresh",
+		"args": [
+			{ "flag": "--id", "source": "parameters.id" },
+			{ "flag": "--at", "source": "parameters.at", "optional": true },
+			{ "flag": "--json", "flagOnly": true }
+		]
+	}
+}

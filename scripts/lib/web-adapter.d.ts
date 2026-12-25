@@ -403,6 +403,66 @@ export const RECURRENCE: {
 	readonly DENOMINATOR_STATES: readonly string[];
 };
 
+export type CatalogKind = "project" | "repository" | "source" | "association";
+export type CatalogReadModel = {
+	target: string;
+	projects: Record<string, unknown>[];
+	repositories: Record<string, unknown>[];
+	sources: Record<string, unknown>[];
+	associations: Record<string, unknown>[];
+	scan?: Record<string, unknown>;
+};
+export function getCatalogReadModel(
+	targetRoot: string,
+	options?: { scanDirectory?: string; scanOptions?: Record<string, unknown> },
+): CatalogReadModel;
+export function getCatalogEntity(
+	targetRoot: string,
+	kind: CatalogKind,
+	id: string,
+): Record<string, unknown> | null;
+export type CatalogMutationSubmission = {
+	result: Record<string, unknown>;
+	exitCode?: number;
+};
+export function associateCatalog(
+	targetRoot: string,
+	input: Record<string, unknown>,
+): CatalogMutationSubmission;
+export function unassociateCatalog(targetRoot: string, id: string): CatalogMutationSubmission;
+export function refreshCatalog(
+	targetRoot: string,
+	id: string,
+	requestedAt?: string | null,
+): Record<string, unknown> | null;
+
+export type WorkEvidence = {
+	schema_version: string;
+	project_id: string;
+	repository_id: string;
+	run_id: string;
+	commit_sha: string | null;
+	source: string;
+	provider: string;
+	datapack_id: string | null;
+	status: string;
+	provider_boundary: string;
+	lineage: {
+		session_id: string | null;
+		commit_sha: string | null;
+		artifact_id: string | null;
+		assessment_id: string | null;
+	};
+};
+export function normalizeWorkEvidence(input: Record<string, unknown>): WorkEvidence;
+export function normalizeTargetWorkEvidence(
+	targetRoot: string,
+	input?: Record<string, unknown>,
+): WorkEvidence;
+export function normalizeClaudeObservation(input: Record<string, unknown>): WorkEvidence;
+export function normalizeAmberSessionObservation(input: Record<string, unknown>): WorkEvidence;
+export function redactWorkEvidenceInput(input: unknown): unknown;
+
 export type SuggestionReviewKind = "proposed" | "validated" | "rejected" | "applied" | "undone";
 
 export type SuggestionReviewAppendResult =

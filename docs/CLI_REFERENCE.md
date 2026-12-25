@@ -15,7 +15,7 @@ invoke the `amber` router skill or the thin verb skills (`amber-start`,
 process.
 
 Stability is a separate registry field with values `core` and `experimental`. The
-`harness`, `runner`, `retention`, `external`, `breakglass`, and `sync` families are
+`catalog`, `harness`, `runner`, `retention`, `external`, `breakglass`, and `sync` families are
 **EXPERIMENTAL**. They remain callable and appear in the top-level list only under
 `--all`, with an `(experimental)` marker. Existing visibility tiers remain unchanged.
 
@@ -1985,6 +1985,20 @@ node scripts/amber.js handoff validate --target . --bundle-dir .amber/handoff/la
 ```
 
 ## Utility Commands
+
+### catalog list / get / associate / unassociate / refresh
+
+Read explicitly registered Project, Repository, Source, and Association records through the shared Catalog application service. `list`, `get`, and `refresh` are read-only; `associate` and `unassociate` return an approval-required submission until explicitly confirmed.
+
+```bash
+node scripts/amber.js catalog list --target . --kind association --json
+node scripts/amber.js catalog get --target . --kind repository --id repository/example --json
+node scripts/amber.js catalog refresh --target . --id association/example --json
+node scripts/amber.js catalog associate --target . --record '{"id":"association/example","projectId":"project/example","repositoryId":"repository/example","sourceId":"source/example"}' --json
+node scripts/amber.js catalog unassociate --target . --id association/example --json
+```
+
+Catalog state is stored under `.amber/catalog/catalog.json`. Bounded scan is available only through the adapter read model when the caller supplies an in-target directory; discovered candidates and package-name conflicts are reported without automatic association.
 
 ### init
 

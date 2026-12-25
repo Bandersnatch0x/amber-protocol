@@ -34,7 +34,13 @@ function seedSession(dir, id, { mtimeSeconds } = {}) {
 function runtimeFor(dir) {
 	return createFunctionRuntime({
 		configured: { primary: dir, targets: [dir], index: new Set([dir]) },
-		definitions: [{ name: "amber.fn.sessionEvidence" }, { name: "amber.fn.repoOverview" }],
+		definitions: [
+			{ name: "amber.fn.sessionEvidence" },
+			{ name: "amber.fn.repoOverview" },
+			{ name: "amber.fn.catalogList" },
+			{ name: "amber.fn.catalogGet" },
+			{ name: "amber.fn.catalogRefresh" },
+		],
 	});
 }
 

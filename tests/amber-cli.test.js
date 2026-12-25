@@ -556,7 +556,7 @@ test("unknown command returns a clear error", () => {
 
 	assert.notEqual(result.status, 0);
 	assert.match(result.stderr, /Unknown command: work/);
-	assert.match(result.stderr, /audit, init, doctor, next, plan, handoff, session/);
+	assert.match(result.stderr, /audit, catalog, init, doctor, next, plan, handoff, session/);
 });
 
 test("help scopes dry-run to commands that support it", () => {

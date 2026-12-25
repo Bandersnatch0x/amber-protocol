@@ -10,6 +10,7 @@ const { renderLearningOwnerLines } = require("./core/learning-owner-routing");
 // Command ownership metadata lives with the Command Definitions. Capability
 // manifests are validated against this projection, never used to invent it.
 const TYPED_COMMAND_NAMES = new Set([
+	"catalog",
 	"session",
 	"route",
 	"context",
@@ -29,6 +30,7 @@ const TYPED_COMMAND_NAMES = new Set([
 // joined with newlines. Command order is an external CLI contract, while help,
 // output policy, and handler binding remain owned by this registration module.
 const COMMAND_HELP = {
+	catalog: "Read or submit Catalog operations through the shared application service.",
 	init: "Create missing Amber starter files without overwriting existing files. Supports --dry-run.",
 	audit:
 		"Inspect an existing project without writing files. Supports --summary for bounded text output.",
@@ -2139,6 +2141,10 @@ function commandInvocationContract(command, subcommand = null) {
 const DEFAULT_SUMMARY = "Run Amber Protocol command.";
 
 const COMMAND_OUTPUT = {
+	catalog: {
+		usage:
+			"Usage: amber catalog <list|get|associate|unassociate|refresh> --target <repo> [--kind <kind>] [--id <id>] [--record <json>] [--json]",
+	},
 	init: {
 		dryRun: true,
 		usage:
@@ -2456,6 +2462,7 @@ const DEFAULT_OUTPUT = Object.freeze({ dryRun: false, summary: false, usage: nul
 // `amber --all`.
 const COMMAND_RECORDS = Object.freeze([
 	Object.freeze({ name: "audit", tier: "core", stability: "core" }),
+	Object.freeze({ name: "catalog", tier: "expert", stability: "experimental" }),
 	Object.freeze({ name: "init", tier: "core", stability: "core" }),
 	Object.freeze({ name: "doctor", tier: "core", stability: "core" }),
 	Object.freeze({ name: "next", tier: "journey", stability: "core" }),
