@@ -1,0 +1,31 @@
+{
+	"actionTypeId": "amber.catalog.scan-root",
+	"version": 1,
+	"title": "Scan a Catalog directory",
+	"goal": "List candidates and conflicts within an explicit target directory without registering any records.",
+	"mode": "dry-run",
+	"parameters": {
+		"path": { "type": "string", "required": true },
+		"depth": { "type": "string", "enum": ["0", "1", "2", "3", "4"] }
+	},
+	"submissionCriteria": [],
+	"effects": { "edits": [], "sideEffects": [], "rollback": false },
+	"evidenceRequired": [],
+	"timeout": 60,
+	"governance": {
+		"policy": "governance/policy.md#read-only-projection",
+		"approver": ["system"],
+		"evidence": [],
+		"circuitBreaker": false,
+		"worktreeIsolation": false
+	},
+	"execution": {
+		"command": "catalog",
+		"subcommand": "scan-root",
+		"args": [
+			{ "flag": "--path", "source": "parameters.path" },
+			{ "flag": "--depth", "source": "parameters.depth", "optional": true },
+			{ "flag": "--json", "flagOnly": true }
+		]
+	}
+}

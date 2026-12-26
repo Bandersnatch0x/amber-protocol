@@ -1,0 +1,27 @@
+{
+	"actionTypeId": "amber.catalog.associate",
+	"version": 1,
+	"title": "Associate Catalog entities",
+	"goal": "Submit an explicit Catalog association through the governed CLI seam.",
+	"mode": "interactive",
+	"parameters": { "record": { "type": "string", "required": true } },
+	"submissionCriteria": ["record is valid Catalog association JSON"],
+	"effects": { "edits": [".amber/catalog/catalog.json"], "sideEffects": [], "rollback": true },
+	"evidenceRequired": [],
+	"timeout": 60,
+	"governance": {
+		"policy": "governance/policy.md#catalog-mutation",
+		"approver": ["human"],
+		"evidence": [],
+		"circuitBreaker": true,
+		"worktreeIsolation": false
+	},
+	"execution": {
+		"command": "catalog",
+		"subcommand": "associate",
+		"args": [
+			{ "flag": "--record", "source": "parameters.record" },
+			{ "flag": "--yes", "flagOnly": true }
+		]
+	}
+}

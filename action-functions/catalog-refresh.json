@@ -1,0 +1,13 @@
+{
+	"name": "amber.fn.catalogRefresh",
+	"description": "Refresh one Catalog association through the shared application service. The local adapter reports not-configured when no provider is installed. Read-only.",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"properties": {
+			"id": { "type": "string", "minLength": 1 },
+			"requestedAt": { "type": "string" }
+		},
+		"required": ["id"]
+	}
+}

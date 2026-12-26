@@ -32,6 +32,7 @@ const {
 
 const PUBLIC_COMMAND_ORDER = [
 	"audit",
+	"catalog",
 	"init",
 	"doctor",
 	"next",

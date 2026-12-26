@@ -105,6 +105,7 @@ const FLAG_SPECS = {
 	"--action": { key: "action" },
 	"--entity": { key: "entity" },
 	"--kind": { key: "kind" },
+	"--at": { key: "at" },
 	"--sort": { key: "sort" },
 	"--phase": { key: "phase" },
 	"--checkpoint": { key: "checkpoint" },

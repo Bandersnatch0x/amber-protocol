@@ -7,6 +7,7 @@ import {
 } from '@/features/settings/settings-model';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings-provider';
+import { CatalogSettings } from '@/features/settings/CatalogSettings';
 
 export const Route = createFileRoute('/settings')({ component: SettingsPage });
 
@@ -171,6 +172,8 @@ function SettingsPage() {
           {isSaving ? t('common.saving') : t('settings.save')}
         </button>
       </div>
+
+      <CatalogSettings />
     </div>
   );
 }

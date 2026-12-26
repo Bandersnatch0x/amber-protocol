@@ -50,6 +50,9 @@ const suggestionReview = require("./core/ledger-suggestion-review");
 // surface reaches the derivation only through this seam — it can neither fork
 // the rate rule nor fabricate a number where the denominator is unknown.
 const recurrence = require("./core/recurrence");
+const catalog = require("./catalog");
+const workEvidence = require("./work-evidence");
+const { dispatchTypedInvocation } = require("./cli-typed-seam");
 
 /**
  * Containment guard for caller-supplied session ids — the CLI-side twin of
@@ -658,6 +661,84 @@ const SUGGESTION_REVIEW = Object.freeze({
 });
 
 /**
+ * Catalog read model seam. The web calls this DTO facade; persistence and
+ * association rules stay in the shared Catalog application service.
+ */
+function getCatalogReadModel(targetRoot, options = {}) {
+	const adapter = catalog.createLocalCatalogAdapter({ targetRoot });
+	const service = catalog.createCatalogService(adapter);
+	const { projectId, scanDirectory, scanOptions } = options;
+	const scan =
+		scanDirectory === undefined ? {} : { scan: service.scan(scanDirectory, scanOptions) };
+	const model = {
+		target: targetRoot,
+		projects: service.list("project"),
+		repositories: service.list("repository"),
+		sources: service.list("source"),
+		associations: service.list("association"),
+		...scan,
+	};
+	if (projectId === undefined) return model;
+	const associations = model.associations.filter((link) => link.projectId === projectId);
+	const repositoryIds = new Set(associations.map((link) => link.repositoryId));
+	const sourceIds = new Set(associations.map((link) => link.sourceId));
+	return {
+		...model,
+		projects: model.projects.filter((project) => project.id === projectId),
+		repositories: model.repositories.filter((repo) => repositoryIds.has(repo.id)),
+		sources: model.sources.filter((source) => sourceIds.has(source.id)),
+		associations,
+	};
+}
+
+function getCatalogEntity(targetRoot, kind, id) {
+	const service = catalog.createCatalogService(catalog.createLocalCatalogAdapter({ targetRoot }));
+	return service.get(kind, id);
+}
+
+function catalogMutationSubmission(targetRoot, action, input) {
+	const args = { _: [action], target: targetRoot };
+	if (action === "associate") args.record = JSON.stringify(input);
+	else args.id = input.id;
+	return dispatchTypedInvocation("catalog", args, () =>
+		require("./catalog-commands").catalogDispatch(action, args),
+	);
+}
+
+function associateCatalog(targetRoot, input) {
+	return catalogMutationSubmission(targetRoot, "associate", input);
+}
+
+function unassociateCatalog(targetRoot, id) {
+	return catalogMutationSubmission(targetRoot, "unassociate", { id });
+}
+
+function refreshCatalog(targetRoot, id, requestedAt = null) {
+	const service = catalog.createCatalogService(catalog.createLocalCatalogAdapter({ targetRoot }));
+	return service.refresh(id, requestedAt);
+}
+
+function normalizeWorkEvidence(input) {
+	return workEvidence.normalizeWorkEvidence(input);
+}
+
+function normalizeTargetWorkEvidence(targetRoot, input = {}) {
+	return workEvidence.normalizeTargetWorkEvidence(targetRoot, input);
+}
+
+function normalizeClaudeObservation(input) {
+	return workEvidence.normalizeClaudeObservation(input);
+}
+
+function normalizeAmberSessionObservation(input) {
+	return workEvidence.normalizeAmberSessionObservation(input);
+}
+
+function redactWorkEvidenceInput(input) {
+	return workEvidence.redactInputShape(input);
+}
+
+/**
  * Governance contract §9.4 — the session drift fold for the read-only web
  * badge: runs the R1 comparison (replayPolicyDecisions) over the session's
  * captured attempts and folds the per-attempt states to ONE badge state.
@@ -720,4 +801,14 @@ module.exports = {
 	deriveRecurrence: deriveRecurrenceForWeb,
 	transcriptWindowLabel: transcriptWindowLabelForWeb,
 	RECURRENCE,
+	getCatalogReadModel,
+	getCatalogEntity,
+	associateCatalog,
+	unassociateCatalog,
+	refreshCatalog,
+	normalizeWorkEvidence,
+	normalizeTargetWorkEvidence,
+	normalizeClaudeObservation,
+	normalizeAmberSessionObservation,
+	redactWorkEvidenceInput,
 };

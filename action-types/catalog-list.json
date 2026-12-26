@@ -1,0 +1,33 @@
+{
+	"actionTypeId": "amber.catalog.list",
+	"version": 1,
+	"title": "List Catalog entities",
+	"goal": "Read Catalog entities through the shared application service.",
+	"mode": "dry-run",
+	"parameters": {
+		"kind": {
+			"type": "string",
+			"required": true,
+			"enum": ["project", "repository", "source", "association"]
+		}
+	},
+	"submissionCriteria": [],
+	"effects": { "edits": [], "sideEffects": [], "rollback": false },
+	"evidenceRequired": [],
+	"timeout": 60,
+	"governance": {
+		"policy": "governance/policy.md#read-only-projection",
+		"approver": ["system"],
+		"evidence": [],
+		"circuitBreaker": false,
+		"worktreeIsolation": false
+	},
+	"execution": {
+		"command": "catalog",
+		"subcommand": "list",
+		"args": [
+			{ "flag": "--kind", "source": "parameters.kind" },
+			{ "flag": "--json", "flagOnly": true }
+		]
+	}
+}

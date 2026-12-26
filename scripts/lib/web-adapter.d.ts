@@ -403,6 +403,76 @@ export const RECURRENCE: {
 	readonly DENOMINATOR_STATES: readonly string[];
 };
 
+export type CatalogKind = "project" | "repository" | "source" | "association";
+export type CatalogReadModel = {
+	target: string;
+	projects: { id: string; name: string }[];
+	repositories: { id: string; name: string }[];
+	sources: { id: string; repositoryId: string }[];
+	associations: { id: string; projectId: string; repositoryId: string; sourceId: string }[];
+	scan?: {
+		root: string;
+		maxDepth: number;
+		candidates: {
+			directory: string;
+			gitRoot: string | null;
+			packageMetadata: { name: string | null; version: string | null } | null;
+			amberMarkers: string[];
+		}[];
+		conflicts: { kind: "package-name"; value: string; candidates: string[] }[];
+	};
+};
+export function getCatalogReadModel(
+	targetRoot: string,
+	options?: { projectId?: string; scanDirectory?: string; scanOptions?: { maxDepth?: number } },
+): CatalogReadModel;
+export function getCatalogEntity(
+	targetRoot: string,
+	kind: CatalogKind,
+	id: string,
+): Record<string, unknown> | null;
+export type CatalogMutationSubmission = {
+	result: Record<string, unknown>;
+	exitCode?: number;
+};
+export function associateCatalog(
+	targetRoot: string,
+	input: Record<string, unknown>,
+): CatalogMutationSubmission;
+export function unassociateCatalog(targetRoot: string, id: string): CatalogMutationSubmission;
+export function refreshCatalog(
+	targetRoot: string,
+	id: string,
+	requestedAt?: string | null,
+): Record<string, unknown> | null;
+
+export type WorkEvidence = {
+	schema_version: string;
+	project_id: string;
+	repository_id: string;
+	run_id: string;
+	commit_sha: string | null;
+	source: string;
+	provider: string;
+	datapack_id: string | null;
+	status: string;
+	provider_boundary: string;
+	lineage: {
+		session_id: string | null;
+		commit_sha: string | null;
+		artifact_id: string | null;
+		assessment_id: string | null;
+	};
+};
+export function normalizeWorkEvidence(input: Record<string, unknown>): WorkEvidence;
+export function normalizeTargetWorkEvidence(
+	targetRoot: string,
+	input?: Record<string, unknown>,
+): WorkEvidence;
+export function normalizeClaudeObservation(input: Record<string, unknown>): WorkEvidence;
+export function normalizeAmberSessionObservation(input: Record<string, unknown>): WorkEvidence;
+export function redactWorkEvidenceInput(input: unknown): unknown;
+
 export type SuggestionReviewKind = "proposed" | "validated" | "rejected" | "applied" | "undone";
 
 export type SuggestionReviewAppendResult =
@@ -544,6 +614,11 @@ export const SUGGESTION_REVIEW: {
 
 /** Runtime module shape for createRequire cast — single SSOT with the functions above. */
 export type WebAdapter = {
+	getCatalogReadModel: typeof getCatalogReadModel;
+	getCatalogEntity: typeof getCatalogEntity;
+	associateCatalog: typeof associateCatalog;
+	unassociateCatalog: typeof unassociateCatalog;
+	refreshCatalog: typeof refreshCatalog;
 	evaluateLifecycleNext: typeof evaluateLifecycleNext;
 	sessionDriftFold: typeof sessionDriftFold;
 	getCompletionStatus: typeof getCompletionStatus;

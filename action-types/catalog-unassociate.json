@@ -1,0 +1,27 @@
+{
+	"actionTypeId": "amber.catalog.unassociate",
+	"version": 1,
+	"title": "Unassociate Catalog entities",
+	"goal": "Submit an explicit Catalog unassociation through the governed CLI seam.",
+	"mode": "interactive",
+	"parameters": { "id": { "type": "string", "required": true } },
+	"submissionCriteria": ["association id is present"],
+	"effects": { "edits": [".amber/catalog/catalog.json"], "sideEffects": [], "rollback": true },
+	"evidenceRequired": [],
+	"timeout": 60,
+	"governance": {
+		"policy": "governance/policy.md#catalog-mutation",
+		"approver": ["human"],
+		"evidence": [],
+		"circuitBreaker": true,
+		"worktreeIsolation": false
+	},
+	"execution": {
+		"command": "catalog",
+		"subcommand": "unassociate",
+		"args": [
+			{ "flag": "--id", "source": "parameters.id" },
+			{ "flag": "--yes", "flagOnly": true }
+		]
+	}
+}

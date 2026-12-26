@@ -8,6 +8,7 @@ import { lifecycleRouter } from './routers/lifecycle';
 import { continuityRouter } from './routers/continuity';
 import { knowledgeRouter } from './routers/knowledge';
 import { suggestionsRouter } from './routers/suggestions';
+import { catalogRouter } from './routers/catalog';
 
 export const appRouter = router({
   session: sessionRouter,
@@ -19,6 +20,7 @@ export const appRouter = router({
   continuity: continuityRouter,
   knowledge: knowledgeRouter,
   suggestions: suggestionsRouter,
+  catalog: catalogRouter,
 });
 
 export type AppRouter = typeof appRouter;

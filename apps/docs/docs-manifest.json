@@ -1,6 +1,6 @@
 {
   "version": "2.1.0",
-  "totalDocuments": 77,
+  "totalDocuments": 78,
   "documents": [
     {
       "id": "start-here/index",
@@ -144,6 +144,14 @@
       "group": "Reference",
       "title": "amber audit",
       "description": "Inspect an existing project without writing files. Supports --summary for bounded text output.",
+      "layer": "Generated"
+    },
+    {
+      "id": "reference/cli/catalog",
+      "path": "reference/cli/catalog.md",
+      "group": "Reference",
+      "title": "amber catalog",
+      "description": "Read or submit Catalog operations through the shared application service.",
       "layer": "Generated"
     },
     {

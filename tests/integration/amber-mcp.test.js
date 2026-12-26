@@ -467,6 +467,38 @@ test("approval submissions preserve argv boundaries and quote their display comm
 	);
 });
 
+test("Catalog MCP scans a selected directory and keeps writes approval-only", (t) => {
+	const target = tempTarget();
+	t.after(() => fs.rmSync(target, { recursive: true, force: true }));
+	fs.writeFileSync(path.join(target, "package.json"), '{"name":"sample"}');
+	const actions = [
+		["scan-root", { path: ".", depth: "0" }],
+		[
+			"associate",
+			{ record: JSON.stringify({ id: "a", projectId: "p", repositoryId: "r", sourceId: "s" }) },
+		],
+		["unassociate", { id: "a" }],
+	];
+	const replies = rpc(
+		actions.map(([name, args], id) => ({
+			jsonrpc: "2.0",
+			id: id + 1,
+			method: "tools/call",
+			params: { name: `amber.catalog.${name}`, arguments: args },
+		})),
+		["--target", target, "--execute"],
+	);
+	const scan = callOutcome(replies.get(1));
+	assert.equal(scan.exitCode, 0, scan.stderr);
+	assert.equal(JSON.parse(scan.stdout).item.candidates[0].packageMetadata.name, "sample");
+	for (const id of [2, 3]) {
+		const outcome = callOutcome(replies.get(id));
+		assert.equal(outcome.approvalRequired, true);
+		assert.equal(outcome.executed, false);
+	}
+	assert.deepEqual(fs.readdirSync(target), ["package.json"]);
+});
+
 test("--execute runs read-only action types and reports stdout", () => {
 	const target = tempTarget();
 	writeTargetRoute(target, "feature-standard");

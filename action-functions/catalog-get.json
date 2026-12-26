@@ -1,0 +1,13 @@
+{
+	"name": "amber.fn.catalogGet",
+	"description": "Get one Catalog entity from the configured repository through the shared Catalog application service. Read-only.",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"properties": {
+			"kind": { "type": "string", "enum": ["project", "repository", "source", "association"] },
+			"id": { "type": "string", "minLength": 1 }
+		},
+		"required": ["kind", "id"]
+	}
+}
